@@ -1,0 +1,88 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const HOOKS = join(import.meta.dirname, "..", "template", "base", "dot-claude", "hooks");
+
+function project(stages, extra = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "agent-dial-"));
+  mkdirSync(join(dir, ".agents"));
+  writeFileSync(join(dir, ".agents", "dial.json"), JSON.stringify({ level: 2, stages, check: "true", noGo: ["payments/"], ...extra }));
+  return dir;
+}
+
+function run(hook, dir, input) {
+  const r = spawnSync("node", [join(HOOKS, hook)], { input: JSON.stringify(input), env: { ...process.env, CLAUDE_PROJECT_DIR: dir }, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout ? JSON.parse(r.stdout) : null;
+}
+const decision = (out) => out?.hookSpecificOutput?.permissionDecision ?? "pass";
+
+const L0 = { plan: "ai-draft", design: "ai-draft", build: "manual", test: "manual", review: "ai-draft" };
+const L1 = { plan: "ai-draft", design: "ai-draft", build: "ai-draft", test: "ai", review: "ai-draft" };
+const L2 = { plan: "ai-draft", design: "ai-draft", build: "ai", test: "ai", review: "ai-draft" };
+
+test("guard-paths: level 0 blocks code, allows docs", () => {
+  const dir = project(L0);
+  assert.equal(decision(run("guard-paths.mjs", dir, { tool_input: { file_path: join(dir, "src/app.ts") } })), "deny");
+  assert.equal(decision(run("guard-paths.mjs", dir, { tool_input: { file_path: join(dir, "docs/plans/x.md") } })), "pass");
+});
+
+test("guard-paths: level 1 asks for code, level 2 allows it", () => {
+  assert.equal(decision(run("guard-paths.mjs", project(L1), { tool_input: { file_path: "src/app.ts" } })), "ask");
+  assert.equal(decision(run("guard-paths.mjs", project(L2), { tool_input: { file_path: "src/app.ts" } })), "pass");
+});
+
+test("guard-paths: policy and secrets are denied at every level", () => {
+  const dir = project(L2);
+  for (const f of [".agents/dial.json", ".claude/hooks/guard-bash.mjs", ".claude/settings.json", ".env", ".env.local", "certs/server.pem"]) {
+    assert.equal(decision(run("guard-paths.mjs", dir, { tool_input: { file_path: f } })), "deny", f);
+  }
+  assert.equal(decision(run("guard-paths.mjs", dir, { tool_input: { file_path: ".env.example" } })), "pass");
+});
+
+test("guard-paths: no-go zones ask even at level 2, including docs inside them", () => {
+  const dir = project(L2);
+  assert.equal(decision(run("guard-paths.mjs", dir, { tool_input: { file_path: "payments/charge.ts" } })), "ask");
+  assert.equal(decision(run("guard-paths.mjs", dir, { tool_input: { file_path: "paymentsx/a.ts" } })), "pass");
+});
+
+test("guard-bash: never-list and production gate", () => {
+  const dir = project(L2);
+  for (const c of ["git commit --no-verify -m x", "git push --force", "git push -f origin main", "git reset --hard", "rm -rf /", "cat .env", "vercel --prod", "npm publish", "terraform apply", "supabase db push"]) {
+    assert.equal(decision(run("guard-bash.mjs", dir, { tool_input: { command: c } })), "deny", c);
+  }
+  for (const c of ["pnpm test", "git status", "rm -rf ./dist", "cat .env.example", "vercel", "git push origin feat"]) {
+    assert.equal(decision(run("guard-bash.mjs", dir, { tool_input: { command: c } })), "pass", c);
+  }
+});
+
+test("guard-bash: commits ask unless build is ai", () => {
+  assert.equal(decision(run("guard-bash.mjs", project(L1), { tool_input: { command: "git commit -m x" } })), "ask");
+  assert.equal(decision(run("guard-bash.mjs", project(L2), { tool_input: { command: "git commit -m x" } })), "pass");
+});
+
+test("guard hooks fall back to safe defaults without dial.json", () => {
+  const dir = mkdtempSync(join(tmpdir(), "agent-dial-"));
+  assert.equal(decision(run("guard-paths.mjs", dir, { tool_input: { file_path: "src/a.ts" } })), "ask");
+});
+
+test("stop-check: blocks when the check fails on a dirty tree, passes otherwise", () => {
+  const dir = project(L2, { check: "exit 1" });
+  spawnSync("git", ["init", "-q"], { cwd: dir });
+  writeFileSync(join(dir, "a.txt"), "x");
+  assert.equal(run("stop-check.mjs", dir, {})?.decision, "block");
+  assert.equal(run("stop-check.mjs", dir, { stop_hook_active: true }), null);
+  const okDir = project(L2, { check: "exit 0" });
+  spawnSync("git", ["init", "-q"], { cwd: okDir });
+  writeFileSync(join(okDir, "a.txt"), "x");
+  assert.equal(run("stop-check.mjs", okDir, {}), null);
+});
+
+test("session-start: reports the dial", () => {
+  const out = run("session-start.mjs", project(L2), {});
+  assert.match(out.hookSpecificOutput.additionalContext, /build=ai/);
+});

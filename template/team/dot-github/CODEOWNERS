@@ -1,0 +1,11 @@
+# Who must approve changes to the rules agents work under.
+# Replace @your-org/leads with real GitHub users or teams, then turn on
+# "Require review from Code Owners" in branch protection (docs/harness/team.md).
+
+/AGENTS.md            @your-org/leads
+/CLAUDE.md            @your-org/leads
+/REVIEW.md            @your-org/leads
+/.agents/             @your-org/leads
+/.claude/             @your-org/leads
+/docs/adr/            @your-org/leads
+/docs/decisions-pending.md @your-org/leads
