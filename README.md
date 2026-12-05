@@ -43,9 +43,9 @@ Always, at every level:
 | `.agents/dial.json` | your dial setting (the AI can't edit it) |
 | `.claude/hooks/` | 4 small scripts that enforce the rules |
 | `.claude/agents/` | 7 helper agents: builder, verifier, planner, 4 reviewers |
-| `.claude/skills/` | 5 ways to work, as `/commands` (below) |
+| `.claude/skills/` | 5 ways to work plus `/open-pr` and `/file-issue`, as `/commands` (below) |
 | `docs/` | plans, decisions and templates; start with `docs/START-HERE.md` |
-| `.mcp.json` | the MCP servers you picked (GitHub, Supabase, Figma) |
+| `.mcp.json` | the MCP servers you picked (Context7, GitHub, Supabase, Figma) |
 
 It also downloads the skill packs you pick, straight from their own repos.
 
@@ -67,8 +67,59 @@ Rules in a text file are only suggestions. Hooks are checked every time.
 |---|---|
 | `session-start` | tells the AI your dial setting |
 | `guard-paths` | blocks secrets and policy files, asks about no-go folders |
-| `guard-bash` | blocks force-push, `--no-verify`, deploys and publishes |
-| `stop-check` | runs your tests before the AI can say "done" |
+| `guard-bash` | blocks force-push, `--no-verify`, deploys, publishes and `gh pr merge` |
+| `stop-check` | runs your checks before the AI can say "done"; if they keep failing, it stops and tells you |
+
+## Tools the AI picks by itself
+
+`AGENTS.md` tells the AI when to reach for them, so you don't have to ask:
+
+- **Context7:** looks up current library docs before writing code that calls an API.
+- **claude-mem:** searches past sessions before re-deciding something.
+- **graphify / Understand-Anything:** maps a big or unfamiliar codebase first.
+- **caveman:** only when you ask for short replies.
+
+## Prove it works
+
+"Done" means shown, not claimed. The AI uses the lowest step that really proves the change:
+
+1. **Checks:** format, lint and types.
+2. **Tests:** unit and integration tests.
+3. **Run it:** a script or `curl` on the real code.
+4. **Use it:** for anything a user sees, a fresh verifier agent opens the running app with the Chrome DevTools MCP,
+   clicks through it, takes a screenshot, and reads the console and failed requests.
+5. **You:** a person tries what's risky.
+
+Tests and the browser check run side by side, and **both** must pass. In `.agents/dial.json`:
+
+```json
+"checks": [
+  { "name": "unit", "cmd": "pnpm test" },
+  { "name": "browser", "cmd": "pnpm test:e2e" }
+],
+"maxRetries": 3
+```
+
+If they still fail after `maxRetries` tries, the AI stops and tells you. Details: `docs/harness/verification.md`.
+
+## Pull requests and issues
+
+- `/open-pr` pushes a branch and opens a pull request with a plain summary, a colour-coded diagram and the test
+  evidence. It never merges: a hook blocks `gh pr merge`, so you do.
+- `/file-issue` writes a GitHub issue another agent or person can pick up.
+
+Below level 3, Claude Code asks you before it creates either one. Needs the [`gh`](https://cli.github.com) CLI or the
+GitHub MCP.
+
+## Where the ideas come from
+
+- Anthropic's *AI-Native SDLC Playbook*: every stage leaves a document the next one reads,
+  and hooks enforce the rules.
+- [software-factory](https://github.com/cbeeswax/software-factory): issues in, reviewed pull requests out. It's a
+  runner that works through your GitHub issues. agent-dial is the opposite: a one-time setup for the session you
+  already use, with a dial instead of a pipeline.
+- Google Cloud's AI Harness Crash Course: context and memory, tools, safety, and three layers of evaluation
+  (code checks, an AI judge, a human).
 
 ## Which languages?
 
@@ -81,7 +132,7 @@ Any. The setup is just rules, docs and hooks, not tied to a language.
 ## Options
 
 ```sh
-npx create-agentdial --yes          # no questions, use defaults
+npx create-agentdial --yes          # no questions: level 2, Core + Understanding + Memory, GitHub + Context7
 npx create-agentdial --no-install   # write files only, skip skill downloads
 npx create-agentdial --force        # overwrite files that already exist
 ```
@@ -95,7 +146,8 @@ You choose these when you run it. They come from their own repos.
 - **Core:** [superpowers](https://github.com/obra/superpowers), [Matt Pocock skills](https://github.com/mattpocock/skills), [Karpathy guidelines](https://github.com/multica-ai/andrej-karpathy-skills), [agent-skills](https://github.com/addyosmani/agent-skills), [ECC](https://github.com/affaan-m/everything-claude-code), [ponytail](https://github.com/DietrichGebert/ponytail)
 - **Understanding:** [graphify](https://github.com/Graphify-Labs/graphify), [Understand-Anything](https://github.com/Egonex-AI/Understand-Anything), [Agent Reach](https://github.com/Panniantong/Agent-Reach), [last30days](https://github.com/mvanhorn/last30days-skill)
 - **Big projects** (pick one): [gstack](https://github.com/garrytan/gstack), [GSD](https://github.com/gsd-build/get-shit-done), [BMAD](https://github.com/bmad-code-org/BMAD-METHOD)
-- **Saving tokens:** [caveman](https://github.com/JuliusBrussee/caveman), [claude-mem](https://github.com/thedotmack/claude-mem), [headroom](https://github.com/headroomlabs-ai/headroom)
+- **Memory:** [claude-mem](https://github.com/thedotmack/claude-mem) (remembers past sessions)
+- **Saving tokens:** [caveman](https://github.com/JuliusBrussee/caveman), [headroom](https://github.com/headroomlabs-ai/headroom)
 - **Design:** [taste](https://github.com/Leonxlnx/taste-skill), [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill), [impeccable](https://github.com/pbakaus/impeccable), [hallmark](https://github.com/Nutlope/hallmark), [archify](https://github.com/tt-a1i/archify), [logo design](https://github.com/kaankiziltug/logo-design-skill), [brand identity](https://github.com/fatihaydost/brand-identity-skill), [unslop](https://github.com/heydamir/unslop)
 
 ## Other AI tools

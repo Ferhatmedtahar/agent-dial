@@ -18,6 +18,9 @@ export function buildSettings(dial: DialConfig, plugins: Extract<Item, { kind: "
     .filter(Boolean)
     .map((s) => `Bash(${s})`);
 
+  const publish = ["Bash(gh pr create *)", "Bash(gh issue create *)"];
+  const autonomous = dial.level === 3;
+
   const marketplaces: Json = {};
   const enabled: Json = {};
   for (const p of plugins) {
@@ -41,8 +44,21 @@ export function buildSettings(dial: DialConfig, plugins: Extract<Item, { kind: "
     $schema: "https://json.schemastore.org/claude-code-settings.json",
     permissions: {
       defaultMode: dial.stages.build === "ai" ? "acceptEdits" : "default",
-      allow: ["Bash(git status *)", "Bash(git diff *)", "Bash(git log *)", ...(dial.stages.build === "manual" ? [] : checkParts)],
-      ask: ["Bash(git push)", "Bash(git push *)"],
+      allow: [
+        "Bash(git status *)",
+        "Bash(git diff *)",
+        "Bash(git log *)",
+        "Bash(gh pr view *)",
+        "Bash(gh pr list *)",
+        "Bash(gh pr diff *)",
+        "Bash(gh pr checks *)",
+        "Bash(gh issue view *)",
+        "Bash(gh issue list *)",
+        ...(dial.stages.build === "manual" ? [] : checkParts),
+        ...(autonomous ? publish : []),
+      ],
+      // Outward-facing: below level 3 the human says yes to each push, pull request and issue.
+      ask: ["Bash(git push)", "Bash(git push *)", ...(autonomous ? [] : publish)],
       deny: ["Read(./.env)", "Read(./.env.*)", "Read(./secrets/**)", "Read(./**/*.pem)", "Read(./**/*.key)"],
     },
     hooks,

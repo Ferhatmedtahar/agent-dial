@@ -9,8 +9,9 @@ plain files you can read, change and commit. Nothing was installed globally.
 2. [`../AGENTS.md`](../AGENTS.md): the rules every agent follows.
 3. [`harness/gates.md`](harness/gates.md): what is blocked, what asks you, and what checks "done".
 4. [`harness/patterns.md`](harness/patterns.md): the five ways to run agents (`/build-verify`, `/lanes`, `/best-of-n`,
-   `/council`, `/review-team`).
-5. [`harness/ai-io-contract.md`](harness/ai-io-contract.md): what goes into the agent and what it must pass on the way out.
+   `/council`, `/review-team`), plus `/open-pr` and `/file-issue`.
+5. [`harness/verification.md`](harness/verification.md): how the AI proves a change works (tests, scripts, a real browser).
+6. [`harness/ai-io-contract.md`](harness/ai-io-contract.md): what goes into the agent and what it must pass on the way out.
 
 **Where things go**
 

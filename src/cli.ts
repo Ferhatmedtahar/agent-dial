@@ -141,16 +141,16 @@ async function main() {
   }
 
   const mcpIds = opt.yes
-    ? ["github"]
+    ? ["github", "context7"]
     : ok(
         await p.multiselect({
           message: "MCP servers",
           required: false,
-          initialValues: ["github"],
+          initialValues: ["github", "context7"],
           options: MCP_SERVERS.map((m) => ({ value: m.id, label: m.label, hint: m.hint })),
         }),
       );
-  const reviewTeamOn = stages.review !== "manual";
+  const reviewTeamOn = stages.review !== "manual" || stages.test !== "manual"; // browser for review screenshots and for the verifier
   const mcp = [...MCP_SERVERS.filter((m) => mcpIds.includes(m.id)), ...(reviewTeamOn ? [CHROME_DEVTOOLS] : [])];
 
   let council = { codex: false, gemini: false };
@@ -172,6 +172,8 @@ async function main() {
     stages,
     deploy: "manual",
     check,
+    checks: [],
+    maxRetries: 3,
     noGo,
     team,
     bestOfN: 2,

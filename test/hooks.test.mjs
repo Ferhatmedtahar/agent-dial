@@ -52,10 +52,10 @@ test("guard-paths: no-go zones ask even at level 2, including docs inside them",
 
 test("guard-bash: never-list and production gate", () => {
   const dir = project(L2);
-  for (const c of ["git commit --no-verify -m x", "git push --force", "git push -f origin main", "git reset --hard", "rm -rf /", "cat .env", "vercel --prod", "npm publish", "terraform apply", "supabase db push"]) {
+  for (const c of ["git commit --no-verify -m x", "git push --force", "git push -f origin main", "gh pr merge 12 --squash", "git reset --hard", "rm -rf /", "cat .env", "vercel --prod", "npm publish", "terraform apply", "supabase db push"]) {
     assert.equal(decision(run("guard-bash.mjs", dir, { tool_input: { command: c } })), "deny", c);
   }
-  for (const c of ["pnpm test", "git status", "rm -rf ./dist", "cat .env.example", "vercel", "git push origin feat"]) {
+  for (const c of ["pnpm test", "git status", "rm -rf ./dist", "cat .env.example", "vercel", "git push origin feat", "gh pr create --title x --body y", "gh issue create --title x", "gh pr view 3"]) {
     assert.equal(decision(run("guard-bash.mjs", dir, { tool_input: { command: c } })), "pass", c);
   }
 });
@@ -75,7 +75,6 @@ test("stop-check: blocks when the check fails on a dirty tree, passes otherwise"
   spawnSync("git", ["init", "-q"], { cwd: dir });
   writeFileSync(join(dir, "a.txt"), "x");
   assert.equal(run("stop-check.mjs", dir, {})?.decision, "block");
-  assert.equal(run("stop-check.mjs", dir, { stop_hook_active: true }), null);
   const okDir = project(L2, { check: "exit 0" });
   spawnSync("git", ["init", "-q"], { cwd: okDir });
   writeFileSync(join(okDir, "a.txt"), "x");
@@ -85,4 +84,35 @@ test("stop-check: blocks when the check fails on a dirty tree, passes otherwise"
 test("session-start: reports the dial", () => {
   const out = run("session-start.mjs", project(L2), {});
   assert.match(out.hookSpecificOutput.additionalContext, /build=ai/);
+});
+
+function dirtyProject(extra) {
+  const dir = project(L2, extra);
+  spawnSync("git", ["init", "-q"], { cwd: dir });
+  writeFileSync(join(dir, "a.txt"), "x");
+  return dir;
+}
+
+test("stop-check: retries are bounded, then the agent may stop and the human is told", () => {
+  const dir = dirtyProject({ check: "exit 1", maxRetries: 2 });
+  const sid = { session_id: "bounded" };
+  assert.equal(run("stop-check.mjs", dir, sid)?.decision, "block");
+  assert.equal(run("stop-check.mjs", dir, { ...sid, stop_hook_active: true })?.decision, "block");
+  const last = run("stop-check.mjs", dir, { ...sid, stop_hook_active: true });
+  assert.equal(last?.decision, undefined);
+  assert.match(last?.systemMessage ?? "", /human needs to look/);
+});
+
+test("stop-check: named checks run together and every one must pass", () => {
+  const checks = [
+    { name: "unit", cmd: "exit 0" },
+    { name: "browser", cmd: "echo click-failed; exit 1" },
+  ];
+  const out = run("stop-check.mjs", dirtyProject({ checks }), { session_id: "parallel" });
+  assert.equal(out?.decision, "block");
+  assert.match(out.reason, /browser/);
+  assert.match(out.reason, /click-failed/);
+  assert.doesNotMatch(out.reason, /\(unit\)/);
+  const ok = [{ name: "unit", cmd: "exit 0" }, { name: "browser", cmd: "exit 0" }];
+  assert.equal(run("stop-check.mjs", dirtyProject({ checks: ok }), { session_id: "parallel-ok" }), null);
 });

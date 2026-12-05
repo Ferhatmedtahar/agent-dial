@@ -56,6 +56,10 @@ export interface DialConfig {
   stages: Record<Stage, StageMode>;
   deploy: "manual";
   check: string;
+  /** Optional named checks that run in parallel and must all pass, e.g. unit tests and a browser test. */
+  checks: { name: string; cmd: string }[];
+  /** Failed "done" attempts before the agent stops and a human is told. */
+  maxRetries: number;
   noGo: string[];
   team: boolean;
   bestOfN: number;

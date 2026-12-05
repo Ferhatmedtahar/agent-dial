@@ -63,14 +63,23 @@ export const PACKS: Pack[] = [
     ],
   },
   {
+    id: "memory",
+    label: "Memory",
+    hint: "claude-mem: remembers past sessions",
+    pick: "all",
+    defaultOn: true,
+    items: [
+      { kind: "plugin", name: "claude-mem", repo: "thedotmack/claude-mem", plugin: "claude-mem", marketplace: "thedotmack", note: "memory across sessions" },
+    ],
+  },
+  {
     id: "context",
-    label: "Context and memory",
-    hint: "caveman, claude-mem, headroom",
+    label: "Save tokens",
+    hint: "caveman, headroom",
     pick: "all",
     defaultOn: false,
     items: [
       { kind: "plugin", name: "caveman", repo: "JuliusBrussee/caveman", plugin: "caveman", marketplace: "caveman", note: "shorter replies, fewer tokens" },
-      { kind: "plugin", name: "claude-mem", repo: "thedotmack/claude-mem", plugin: "claude-mem", marketplace: "thedotmack", note: "memory across sessions" },
       { kind: "manual", name: "headroom", repo: "headroomlabs-ai/headroom", command: 'pip install "headroom-ai[all]" && headroom wrap claude', note: "compresses context through a local proxy" },
     ],
   },
@@ -101,6 +110,7 @@ export interface McpServer {
 }
 
 export const MCP_SERVERS: McpServer[] = [
+  { id: "context7", label: "Context7", hint: "current library docs, so the AI stops guessing APIs", config: { type: "http", url: "https://mcp.context7.com/mcp" } },
   { id: "github", label: "GitHub", hint: "issues, PRs, reviews", config: { type: "http", url: "https://api.githubcopilot.com/mcp/" } },
   { id: "supabase", label: "Supabase", hint: "read-only by default", config: { type: "http", url: "https://mcp.supabase.com/mcp?read_only=true" } },
   { id: "figma", label: "Figma", hint: "design context for UI work", config: { type: "http", url: "https://mcp.figma.com/mcp" } },

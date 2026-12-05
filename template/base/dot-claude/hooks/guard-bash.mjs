@@ -33,6 +33,11 @@ if (DEPLOY.some((re) => re.test(cmd))) {
   decide("deny", "Production gate: deploys, publishes and production migrations are human-only. Prepare it and hand over the exact command.");
 }
 
+// The agent may open pull requests and issues (gh pr create, gh issue create). It never merges: a human does.
+if (has(/\bgh\s+pr\s+merge\b/) || has(/\bgh\s+api\b[^\n]*\/merge\b/)) {
+  decide("deny", "Merging is human-only. Open the pull request with /open-pr and hand over the link.");
+}
+
 // Committing is a human decision unless the agent builds on its own.
 if (has(/\bgit\s+commit\b/) && dial.stages.build !== "ai") {
   decide("ask", "The dial does not let the agent commit on its own at this level.");

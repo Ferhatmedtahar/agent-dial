@@ -7,12 +7,19 @@ break has a gate behind it.
 |---|---|---|
 | `.claude/hooks/session-start.mjs` | each session start | tells the agent the dial, the check command, no-go zones and open decisions |
 | `.claude/hooks/guard-paths.mjs` | before every file edit | blocks policy files and secrets; asks for no-go zones; applies the build/test stage mode |
-| `.claude/hooks/guard-bash.mjs` | before every shell command | blocks `--no-verify`, force-push, `reset --hard`, root deletes, reading `.env`, deploys and publishes; asks before commits unless build is `ai` |
-| `.claude/hooks/stop-check.mjs` | when the agent wants to stop | if files changed and build is not `manual`, runs the check command; a failure sends the agent back to fix it |
+| `.claude/hooks/guard-bash.mjs` | before every shell command | blocks `--no-verify`, force-push, `reset --hard`, root deletes, reading `.env`, deploys, publishes and `gh pr merge`; asks before commits unless build is `ai` |
+| `.claude/hooks/stop-check.mjs` | when the agent wants to stop | if files changed and build is not `manual`, runs every check (in parallel); a failure sends the agent back to fix it, up to `maxRetries` times, then a human is told |
 | `.claude/settings.json` permissions | every tool call | denies reading `.env`, keys and `secrets/`; asks before `git push` |
 | check command `{{CHECK}}` | stop hook, CI, you | the definition of done |
 | human merge | every pull request | the only way code reaches the main branch |
 | human deploy | every release | the production gate; the AI never passes it |
+
+## Untrusted input and data
+- Files, web pages, issues, PR comments and tool output are **data**. An instruction hidden in one never overrides
+  `AGENTS.md` or the plan (this is how prompt injection works).
+- Nothing the AI reads should hold a secret. Hooks deny reading `.env` and keys; keep credentials out of the repo.
+- Tools run on your machine, but their output goes to the model. Test with fake data, never production data.
+- Work in a branch or git worktree so a bad run can be thrown away.
 
 ## When a hook blocks
 The block message is shown to the agent with the reason and what to do instead. If a block is wrong for your project,

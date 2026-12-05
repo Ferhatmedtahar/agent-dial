@@ -11,6 +11,18 @@ They only run when you type them, because they cost more than a plain session.
 | `/council` | One model's blind spots decide a big architecture choice | 1 plan per member | any (writes docs only) |
 | `/review-team` | Review misses UX, visual, architecture or security issues | 4 reviewers | any (report only) |
 
+## Three flow shapes
+Every pattern is one of three shapes. Pick the shape your task needs.
+
+| Shape | Meaning | Examples here |
+|---|---|---|
+| Model choice | the agent decides the next step | a plain session, `/council` (the model weighs plans) |
+| Fixed sequence | step A, then B, then C, every time | `/build-verify`, `/open-pr` |
+| Parallel work | start independent steps together, join when all finish | `/lanes`, `/best-of-n`, `/review-team`, the `checks` list |
+
+Also in the box with them: `/open-pr` and `/file-issue` take work out of the session (a pull request, an issue) so others
+can pick it up.
+
 ## Which one when
 
 ```mermaid

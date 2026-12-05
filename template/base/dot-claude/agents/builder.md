@@ -13,3 +13,4 @@ You build exactly what the plan says, nothing more.
 Report: files changed, the check output (pasted, not summarized), and anything that departs from the plan.
 
 Base skills, if installed: `test-driven-development`, `executing-plans` (superpowers), `karpathy-guidelines`, `code-simplification`.
+Before calling a library API, check its current docs with Context7 if it is available. Use claude-mem to recall earlier decisions about this code.
