@@ -1,6 +1,6 @@
 {
   "name": "create-agentdial",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "One-time setup for Claude Code: docs, hooks, agents, skills and MCP, with an autonomy dial from docs-only to autonomous.",
   "keywords": [
     "claude-code",
