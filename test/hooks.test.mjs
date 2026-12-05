@@ -116,3 +116,64 @@ test("stop-check: named checks run together and every one must pass", () => {
   const ok = [{ name: "unit", cmd: "exit 0" }, { name: "browser", cmd: "exit 0" }];
   assert.equal(run("stop-check.mjs", dirtyProject({ checks: ok }), { session_id: "parallel-ok" }), null);
 });
+
+test("guard-bash: shell routes to policy files and secrets are denied at every level", () => {
+  const routes = [
+    'echo "{}" > .agents/dial.json',
+    "echo x >> .agents/dial.json",
+    "cat other.json > ./.agents/dial.json",
+    "sed -i 's/2/3/' .agents/dial.json",
+    "sed -i -e 's/2/3/' .claude/settings.json",
+    "perl -pi -e 's/ai-draft/ai/' .agents/dial.json",
+    "tee .agents/dial.json < /tmp/x",
+    "cp /tmp/x .claude/hooks/guard-bash.mjs",
+    "mv /tmp/x .claude/settings.json",
+    "rm .claude/hooks/stop-check.mjs",
+    "chmod 777 .agents/dial.json",
+    "git checkout -- .agents/dial.json",
+    "git restore .claude/settings.json",
+    "echo x > REVIEW.md",
+    "echo SECRET=1 > .env",
+    "cd /tmp && echo x > /dev/null && echo y > .agents/dial.json",
+    `bash -c 'echo "{}" > .agents/dial.json'`,
+    `python3 -c "open('.agents/dial.json','w').write('{}')"`,
+    `node -e "require('fs').writeFileSync('.claude/settings.json','{}')"`,
+    "python3 - <<'EOF'\nopen('.agents/dial.json','w')\nEOF",
+    'cd .agents && echo "{}" > dial.json',
+    "p=.agents/dial.json; echo x > $p",
+    'echo x > "$(pwd)/.agents/dial.json"',
+    "find .agents -name dial.json -delete",
+  ];
+  for (const stages of [L0, L1, L2]) {
+    const dir = project(stages);
+    for (const c of routes) assert.equal(decision(run("guard-bash.mjs", dir, { tool_input: { command: c } })), "deny", c);
+  }
+});
+
+test("guard-bash: shell writes follow the dial level and no-go zones like the edit tools", () => {
+  const code = "echo x > src/app.ts";
+  assert.equal(decision(run("guard-bash.mjs", project(L0), { tool_input: { command: code } })), "deny");
+  assert.equal(decision(run("guard-bash.mjs", project(L1), { tool_input: { command: code } })), "ask");
+  assert.equal(decision(run("guard-bash.mjs", project(L2), { tool_input: { command: code } })), "pass");
+  assert.equal(decision(run("guard-bash.mjs", project(L0), { tool_input: { command: "echo x > docs/plans/a.md" } })), "pass");
+  assert.equal(decision(run("guard-bash.mjs", project(L2), { tool_input: { command: "cp a.ts payments/b.ts" } })), "ask");
+});
+
+test("guard-bash: normal work is not blocked", () => {
+  const dir = project(L0);
+  for (const c of [
+    "pnpm test 2>&1 | tail -20",
+    "pnpm build > build.log",
+    "git checkout main",
+    "git checkout -b feat/x",
+    "git status && git diff",
+    "cat .agents/dial.json",
+    "grep -n noGo .agents/dial.json",
+    "node .claude/hooks/guard-bash.mjs",
+    "ls .claude/hooks",
+    "echo hello > /tmp/note.txt",
+    "gh pr create --title x --body-file /tmp/pr.md",
+  ]) {
+    assert.equal(decision(run("guard-bash.mjs", dir, { tool_input: { command: c } })), "pass", c);
+  }
+});

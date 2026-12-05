@@ -23,7 +23,8 @@ How much you may do on your own is set in `.agents/dial.json`, which only a huma
    runs the last command.
 2. Never push, force-push, skip git hooks (`--no-verify`) or rewrite history.
 3. Never read or write secrets (`.env`, keys). Variable names belong in `.env.example`.
-4. Never edit policy files: `.agents/dial.json`, `.claude/settings.json`, `.claude/hooks/`, `REVIEW.md`.
+4. Never edit policy files: `.agents/dial.json`, `.claude/settings.json`, `.claude/hooks/`, `REVIEW.md`. This includes
+   through the shell (`echo >`, `sed -i`, `cp`, `rm`, a script). Hooks block the common routes; do not try the others.
 5. Never change a no-go zone without a human's yes:
 {{NOGO}}
 6. Never merge a pull request. Open it (`/open-pr`); a human merges.

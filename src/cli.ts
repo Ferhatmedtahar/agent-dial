@@ -248,7 +248,7 @@ async function main() {
     ...manual.map((m) => `${m.name}: ${m.command}`),
     ...(!opt.install && skillItems.length ? skillItems.map((i) => `npx skills add ${i.repo} -s ${i.skills.join(" ")} -a claude-code`) : []),
     ...(failed.length ? ["These skills could not be fetched, retry by hand:", ...failed] : []),
-    "Change the dial any time: edit .agents/dial.json (the AI cannot).",
+    "Change the dial any time: edit .agents/dial.json (hooks stop the AI from editing it).",
   ].filter(Boolean);
   p.note(next.join("\n"), "Next");
   p.outro(`Dial set to ${levelName}`);

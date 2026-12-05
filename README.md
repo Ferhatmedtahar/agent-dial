@@ -16,12 +16,15 @@
 npx create-agentdial
 ```
 
+![agent-dial setup demo](docs/images/demo.gif)
+
 Run it once in your project. It asks 6 questions, adds some files, and exits. Nothing stays installed.
 Made for [Claude Code](https://claude.com/claude-code). Works for one developer or a team.
 
 ## The dial
 
-You pick how much the AI does. You can change it any time by editing one line.
+You pick how much the AI does, **one dial for the whole project**. You can change it any time by editing one line.
+For folders that need extra care, list them as no-go folders (like `payments/`): the AI always asks first there, at every level.
 
 | Level | The AI | You |
 |---|---|---|
@@ -32,7 +35,7 @@ You pick how much the AI does. You can change it any time by editing one line.
 
 Always, at every level:
 - **Deploys are human only.** The AI can prepare a release, never ship it.
-- **No-go folders ask first.** List folders like `payments/` and the AI must ask before touching them.
+- **No-go folders ask first.** They are the only per-folder control: the AI must ask before touching `payments/` or any folder you list.
 - **Docs first.** The AI writes the intent, spec and plan to `docs/` so you can read it before it codes.
 
 ## What you get
@@ -40,7 +43,7 @@ Always, at every level:
 | Added | What it is |
 |---|---|
 | `AGENTS.md`, `CLAUDE.md` | the rules the AI follows |
-| `.agents/dial.json` | your dial setting (the AI can't edit it) |
+| `.agents/dial.json` | your dial setting (hooks stop the AI from editing it) |
 | `.claude/hooks/` | 4 small scripts that enforce the rules |
 | `.claude/agents/` | 7 helper agents: builder, verifier, planner, 4 reviewers |
 | `.claude/skills/` | 5 ways to work plus `/open-pr` and `/file-issue`, as `/commands` (below) |
@@ -56,7 +59,7 @@ It also downloads the skill packs you pick, straight from their own repos.
 | `/build-verify` | one agent builds, a fresh one checks it, repeat until it passes |
 | `/lanes` | frontend, backend and docs work in parallel and talk in one shared file |
 | `/best-of-n` | several tries at the same task, keep the best |
-| `/council` | Claude, Codex and Gemini plan separately, then vote |
+| `/council` | several planners plan separately, then vote: Claude helpers with different viewpoints, plus Codex and Gemini if you have them installed (not required) |
 | `/review-team` | UX, UI (with screenshots), architecture and security reviews |
 
 ## The 4 hooks
@@ -78,6 +81,11 @@ Rules in a text file are only suggestions. Hooks are checked every time.
 - **claude-mem:** searches past sessions before re-deciding something.
 - **graphify / Understand-Anything:** maps a big or unfamiliar codebase first.
 - **caveman:** only when you ask for short replies.
+
+Hooks stop the AI's edit tools and the common shell routes to your policy files (`> file`, `tee`, `cp`, `mv`, `rm`,
+`sed -i`, `git checkout`, inline `python -c`/`node -e`). **It's a guardrail, not a sandbox:** a script the AI writes and
+runs, or a clever shell trick, can still get around it. For hard protection, make the policy files read-only
+(`chmod a-w .agents/dial.json`) or use your OS or CI permissions. Review the AI's diffs.
 
 ## Prove it works
 
@@ -141,7 +149,9 @@ Existing files are kept. `settings.json` and `.mcp.json` are merged, not replace
 
 ## Skill packs
 
-You choose these when you run it. They come from their own repos.
+You choose these when you run it (Core, Understanding and Memory are pre-ticked; `--no-install` skips every download).
+They come from each repo's **latest version**, not a pinned one, and agent-dial has not audited their contents. Skills
+run with the AI's permissions, so read what a pack added (it all lands in git) before you commit it.
 
 - **Core:** [superpowers](https://github.com/obra/superpowers), [Matt Pocock skills](https://github.com/mattpocock/skills), [Karpathy guidelines](https://github.com/multica-ai/andrej-karpathy-skills), [agent-skills](https://github.com/addyosmani/agent-skills), [ECC](https://github.com/affaan-m/everything-claude-code), [ponytail](https://github.com/DietrichGebert/ponytail)
 - **Understanding:** [graphify](https://github.com/Graphify-Labs/graphify), [Understand-Anything](https://github.com/Egonex-AI/Understand-Anything), [Agent Reach](https://github.com/Panniantong/Agent-Reach), [last30days](https://github.com/mvanhorn/last30days-skill)

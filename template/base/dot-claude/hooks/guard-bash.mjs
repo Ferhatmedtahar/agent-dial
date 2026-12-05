@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // PreToolUse on Bash. Blocks what no level may do, asks for what needs a human.
-import { decide, readDial, readInput } from "./lib.mjs";
+import { decide, pathVerdict, readDial, readInput, rel, shellWrites } from "./lib.mjs";
 
 const cmd = String(readInput().tool_input?.command ?? "");
 const dial = readDial();
@@ -36,6 +36,23 @@ if (DEPLOY.some((re) => re.test(cmd))) {
 // The agent may open pull requests and issues (gh pr create, gh issue create). It never merges: a human does.
 if (has(/\bgh\s+pr\s+merge\b/) || has(/\bgh\s+api\b[^\n]*\/merge\b/)) {
   decide("deny", "Merging is human-only. Open the pull request with /open-pr and hand over the link.");
+}
+
+// Shell writes get the same path rules as the edit tools (policy files, secrets, no-go zones, dial level).
+// This catches the common routes (>, tee, cp, mv, rm, sed -i, git checkout); it is a guardrail, not a sandbox.
+{
+  const { strong, weak } = shellWrites(cmd);
+  const verdicts = [
+    ...strong.map((f) => [f, false]),
+    ...weak.map((f) => [f, true]),
+  ]
+    .map(([f, policyOnly]) => {
+      const file = /[$`]/.test(f) ? null : rel(f);
+      return file ? pathVerdict(file, dial, { policyOnly }) : null;
+    })
+    .filter(Boolean);
+  const hit = verdicts.find((v) => v[0] === "deny") ?? verdicts[0];
+  if (hit) decide(hit[0], `${hit[1]} (blocked in a shell command too, not only in the edit tools.)`);
 }
 
 // Committing is a human decision unless the agent builds on its own.
