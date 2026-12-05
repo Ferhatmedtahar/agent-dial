@@ -1,8 +1,15 @@
 {
   "name": "create-agentdial",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "One-time setup for Claude Code: docs, hooks, agents, skills and MCP, with an autonomy dial from docs-only to autonomous.",
-  "keywords": ["claude-code", "ai-agents", "agents-md", "skills", "hooks", "sdlc"],
+  "keywords": [
+    "claude-code",
+    "ai-agents",
+    "agents-md",
+    "skills",
+    "hooks",
+    "sdlc"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -15,7 +22,10 @@
     "create-agentdial": "dist/cli.js",
     "agent-dial": "dist/cli.js"
   },
-  "files": ["dist", "template"],
+  "files": [
+    "dist",
+    "template"
+  ],
   "engines": {
     "node": ">=20"
   },
